@@ -119,6 +119,7 @@ class Game {
       this.keys[e.code] = true;
       if (this.state !== 'play') return;
       if (e.code === 'KeyC') this.player.crouch = !this.player.crouch;
+      if (e.ctrlKey || e.metaKey) e.preventDefault();
       if (e.code === 'KeyF') { this.player.torch = !this.player.torch; this.audio.burst({ dur: 0.03, freq: 3000, q: 3, vol: 0.12 }); }
       if (e.code === 'KeyG') this.throwCoin();
       if (e.code === 'KeyE') this.interactDown();
@@ -446,7 +447,7 @@ class Game {
   move(dt) {
     const P = this.player, k = this.keys;
     P.crouch = P.crouch && !k.ShiftLeft;
-    const crouch = P.crouch || k.ControlLeft || k.ControlRight;
+    const crouch = P.crouch;
     let fx = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0);
     let sx = (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0);
     if (k.ArrowLeft) P.yaw += dt * 2.2;

@@ -18,7 +18,7 @@ Three.js loads from jsDelivr through an import map in `index.html`.
 | Key | Action |
 | --- | --- |
 | W A S D, mouse | Move and look |
-| C or Ctrl | Crouch (quiet and hard to see) |
+| C | Toggle crouch (quiet and hard to see) |
 | Shift | Run (loud) |
 | E | Interact; hold to take an item or leave |
 | F | Torch |
