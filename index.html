@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiet Hours</title>
+<meta name="claude:search" content="Quiet Hours is a first-person 3D stealth game played in the browser. You sneak through a dark apartment building at night, pick door locks in a pin-tumbler minigame, and steal valuables while the tenants sleep, timing your steps to their snoring. It plays like a small immersive-sim burglary game in the vein of classic stealth thief games.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="hud" hidden>
+  <div id="clock"><span id="time">1:30 AM</span><span id="alarm" hidden></span></div>
+  <div id="stats">
+    <div><b id="bagVal">$0</b> in bag <span id="bagKg">0.0 / 8 kg</span></div>
+    <div><b id="stashVal">$0</b> stashed</div>
+    <div><span id="picks">5</span> picks · <span id="coins">6</span> coins</div>
+  </div>
+  <div id="cross"></div>
+  <div id="detect"><i></i></div>
+  <div id="prompt"></div>
+  <div id="hold"><i></i></div>
+  <div id="toast"></div>
+  <div id="noise"><label>Noise</label><div class="bar"><i></i></div><span id="stance">Standing</span></div>
+  <div id="vignette"></div>
+</div>
+
+<div id="lock" hidden>
+  <div class="lockbox">
+    <div class="lockhead"><b id="lockTitle">Apartment 1</b><span id="lockInfo"></span></div>
+    <canvas id="lockCanvas" width="760" height="420"></canvas>
+    <div class="lockfoot">
+      <span><kbd>Scroll</kbd> or <kbd>Q</kbd>/<kbd>E</kbd> tension</span>
+      <span><kbd>Mouse</kbd> or <kbd>A</kbd>/<kbd>D</kbd> move pick</span>
+      <span><kbd>Hold click</kbd> or <kbd>Space</kbd> lift, release on the line</span>
+      <span><kbd>K</kbd> kick door in</span>
+      <span><kbd>Tab</kbd> step away</span>
+    </div>
+  </div>
+</div>
+
+<div id="screen" class="overlay">
+  <div class="card">
+    <h1>Quiet Hours</h1>
+    <p class="lede">Building 7, fourth floor, 1:30 AM. Four apartments, four sleeping tenants. Pick the locks, take what you can carry, drop it at the stairwell and be gone before dawn.</p>
+    <div class="cols">
+      <ul class="tips">
+        <li><b>Move on the snore.</b> A loud snore covers your footsteps.</li>
+        <li><b>Pale, worn boards creak.</b> Rugs and carpet are quiet.</li>
+        <li><b>Your torch finds loot</b>, but shine it in a face and they stir.</li>
+        <li><b>Toss a coin</b> to lure someone who is up and looking around.</li>
+        <li><b>A full bag is loud and slow.</b> Stash at the stairwell and go back in.</li>
+      </ul>
+      <ul class="keys">
+        <li><kbd>W A S D</kbd> move</li>
+        <li><kbd>C</kbd> / <kbd>Ctrl</kbd> crouch</li>
+        <li><kbd>Shift</kbd> run (loud)</li>
+        <li><kbd>E</kbd> interact, hold to take</li>
+        <li><kbd>F</kbd> torch</li>
+        <li><kbd>G</kbd> throw a coin</li>
+        <li><kbd>Esc</kbd> pause</li>
+      </ul>
+    </div>
+    <button id="startBtn">Start the night</button>
+    <p class="small" id="best"></p>
+  </div>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
