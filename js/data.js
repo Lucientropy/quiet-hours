@@ -47,10 +47,10 @@ export function aptOf(x, y) {
 
 // Front doors. `inward` is the z direction of the apartment side.
 export const DOORS = [
-  { id: 1, x: 14, y: 10, inward: -1, pins: 3, band: [2, 6], tol: 0.085, spools: 0, name: 'Apartment 1', tenant: 'G. Brandt' },
-  { id: 2, x: 23, y: 10, inward: -1, pins: 4, band: [3, 5], tol: 0.07, spools: 1, name: 'Apartment 2', tenant: 'P. Raman' },
-  { id: 3, x: 6, y: 14, inward: 1, pins: 5, band: [4, 6], tol: 0.06, spools: 1, name: 'Apartment 3', tenant: 'T. Okafor' },
-  { id: 4, x: 30, y: 14, inward: 1, pins: 6, band: [5, 6], tol: 0.05, spools: 2, name: 'Apartment 4', tenant: 'V. Lindqvist' },
+  { id: 1, x: 14, y: 10, inward: -1, pins: 3, band: [2, 7], tol: 0.12, spools: 0, name: 'Apartment 1', tenant: 'G. Brandt' },
+  { id: 2, x: 23, y: 10, inward: -1, pins: 4, band: [3, 6], tol: 0.09, spools: 1, name: 'Apartment 2', tenant: 'P. Raman' },
+  { id: 3, x: 6, y: 14, inward: 1, pins: 5, band: [3, 5], tol: 0.075, spools: 1, name: 'Apartment 3', tenant: 'T. Okafor' },
+  { id: 4, x: 30, y: 14, inward: 1, pins: 6, band: [4, 6], tol: 0.065, spools: 2, name: 'Apartment 4', tenant: 'V. Lindqvist' },
 ];
 
 // Furniture fills whole cells and blocks movement. `face` is the way a seat or screen points.

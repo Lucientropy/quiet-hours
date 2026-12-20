@@ -44,7 +44,7 @@ export class Lockpick {
     this.active = true;
     this.mouseDown = false;
     this.keys = {};
-    this.msg = 'Add tension until a pin starts to bind.';
+    this.msg = '';
     this.msgT = 6;
   }
 
@@ -91,11 +91,15 @@ export class Lockpick {
     let sel = -1;
     this.pins.forEach((p, i) => { if (Math.abs(this.pickX - this.pinX(i)) < 22) sel = i; });
 
+    this.hover = sel;
+    this.hoverBinding = sel >= 0 && sel === bindIdx && !this.pins[sel].set;
+    this.hoverState = !this.hoverBinding ? 'loose' : t < lo ? 'loose' : t > hi ? 'stuck' : 'stiff';
     const was = this.liftingIdx;
     this.liftingIdx = lift && sel >= 0 && !this.pins[sel].set && !this.pins[sel].over ? sel : -1;
     this.feel = '';
     this.shake = 0;
 
+    this.inWin = false;
     if (this.liftingIdx >= 0) {
       const p = this.pins[sel];
       if (sel === bindIdx && t >= lo && t <= hi) {
@@ -103,6 +107,7 @@ export class Lockpick {
         this.feel = 'Binding';
         this.shake = 1.2;
         const inWin = Math.abs(p.h - p.k) <= this.door.tol;
+        this.inWin = inWin;
         if (inWin && !p.ticked) { p.ticked = true; this.audio.tick(); }
         if (p.h > p.k + this.door.tol + 0.05) {
           p.over = true; p.ticked = false;
@@ -190,9 +195,9 @@ export class Lockpick {
     g.restore();
 
     // shear line
-    g.strokeStyle = '#f2c14e';
-    g.setLineDash([6, 6]);
-    g.lineWidth = 1.5;
+    g.strokeStyle = this.inWin ? '#7bc47f' : '#f2c14e';
+    g.setLineDash(this.inWin ? [] : [6, 6]);
+    g.lineWidth = this.inWin ? 4 : 1.5;
     g.beginPath(); g.moveTo(x0 - 50, S); g.lineTo(x1 + 50, S); g.stroke();
     g.setLineDash([]);
     g.fillStyle = '#f2c14e';
@@ -206,7 +211,7 @@ export class Lockpick {
       const bottom = Y0 - p.h * T;
       const keyTop = bottom - keyLen;
       // chamber
-      g.fillStyle = '#16181d';
+      g.fillStyle = i === this.hover ? (this.hoverState === 'stiff' ? '#22402a' : this.hoverState === 'stuck' ? '#45201f' : '#262a33') : '#16181d';
       g.fillRect(x - 15, 46, 30, Y0 - 40);
       // spring
       g.strokeStyle = '#8d939c'; g.lineWidth = 2;
@@ -257,19 +262,31 @@ export class Lockpick {
     // strain
     if (this.strain > 0.02) {
       g.fillStyle = '#e5484d';
-      g.fillRect(40, 24, 160 * this.strain, 6);
+      g.fillRect(40, 58, 160 * this.strain, 6);
       g.fillStyle = '#e5484d'; g.font = '600 12px "Space Grotesk", sans-serif';
-      g.fillText('pick strain', 40, 18);
+      g.fillText('pick strain', 40, 52);
     }
 
-    // feel and messages
-    g.font = '700 18px "Space Grotesk", sans-serif';
-    const fc = { Binding: '#7bc47f', Seized: '#e5484d', Springy: '#9ab0d0' }[this.feel];
-    if (this.feel) { g.fillStyle = fc; g.fillText(this.feel === 'Seized' ? 'Seized: too much tension' : this.feel === 'Springy' ? 'Springy: not binding' : 'Binding…', 40, Hh - 50); }
-    if (this.msgT > 0 || this.msg) {
-      g.fillStyle = '#e9e4d8'; g.font = '500 15px "Space Grotesk", sans-serif';
-      g.fillText(this.msg, 40, Hh - 20);
+    // step-by-step guidance
+    let hint, hc = '#e9e4d8';
+    if (this.tension === 0) hint = 'Step 1: scroll up or press E to put tension on the lock.';
+    else if (this.feel === 'Seized') { hint = 'Too much tension, the pin is stuck. Scroll down or press Q.'; hc = '#e5484d'; }
+    else if (this.inWin) { hint = 'Let go now!'; hc = '#7bc47f'; }
+    else if (this.feel === 'Binding') { hint = 'This pin is binding. Keep lifting and let go when the gap reaches the yellow line.'; hc = '#7bc47f'; }
+    else if (this.feel === 'Springy') hint = 'Springy: this pin is not the one binding right now. Try another.';
+    else if (this.hoverState === 'stiff') { hint = 'This pin feels stiff. Hold click or Space to lift it.'; hc = '#7bc47f'; }
+    else if (this.hoverState === 'stuck') { hint = 'This pin feels stuck solid. Ease off the tension (Q).'; hc = '#f28c4e'; }
+    else hint = 'Step 2: slide the pick under each pin (mouse or A/D) to find one that feels stiff. None? Add tension.';
+    g.font = '700 17px "Space Grotesk", sans-serif';
+    g.fillStyle = hc;
+    g.fillText(hint, 40, Hh - 22);
+    if (this.msgT > 0 && this.msg) {
+      g.fillStyle = '#f2c14e'; g.font = '600 15px "Space Grotesk", sans-serif';
+      g.fillText(this.msg, 40, 30);
     }
+    const setN = this.pins.filter(p => p.set).length;
+    g.fillStyle = '#9a9486'; g.font = '600 14px "Space Grotesk", sans-serif';
+    g.textAlign = "right"; g.fillText(`${setN} of ${this.pins.length} pins set`, W - 70, Hh - 52); g.textAlign = "left";
     if (this.msgT <= 0) this.msg = '';
   }
 }

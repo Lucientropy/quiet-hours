@@ -123,7 +123,7 @@ class Game {
       if (e.code === 'KeyF') { this.player.torch = !this.player.torch; this.audio.burst({ dur: 0.03, freq: 3000, q: 3, vol: 0.12 }); }
       if (e.code === 'KeyG') this.throwCoin();
       if (e.code === 'KeyE') this.interactDown();
-      if (e.code === 'Escape' && this.dragLook) this.pause();
+      if (e.code === 'Escape' && !document.pointerLockElement) this.pause();
     });
     addEventListener('keyup', e => {
       this.keys[e.code] = false;
@@ -131,28 +131,30 @@ class Game {
     });
     addEventListener('mousemove', e => {
       if (this.state !== 'play') return;
-      if (this.dragLook && !(e.buttons & 1)) return;
+      if (!document.pointerLockElement && !(this.dragLook && (e.buttons & 1))) return;
       const s = 0.0022;
       this.player.yaw -= e.movementX * s;
       this.player.pitch = Math.max(-1.35, Math.min(1.35, this.player.pitch - e.movementY * s));
     });
     document.addEventListener('pointerlockchange', () => {
-      if (document.pointerLockElement) return;
+      if (document.pointerLockElement) { this.dragLook = false; return; }
       if (this.state === 'lock') this.closeLock();
-      if (this.state === 'play' && !this.dragLook) this.pause();
+      if (this.state === 'play') this.pause();
     });
-    this.canvas.addEventListener('click', () => { if (this.state === 'play' && !this.dragLook && !document.pointerLockElement) this.grabPointer(); });
+    this.canvas.addEventListener('click', () => { if (this.state === 'play' && !document.pointerLockElement) this.grabPointer(); });
     addEventListener('blur', () => { this.keys = {}; });
   }
 
+  // Capture the mouse. If the browser refuses (it does for a moment after Esc),
+  // fall back to drag-to-look until the next click captures it.
   async grabPointer() {
     try {
-      const r = this.canvas.requestPointerLock?.();
-      if (r && r.then) await r;
       if (!this.canvas.requestPointerLock) throw new Error('no pointer lock');
+      const r = this.canvas.requestPointerLock();
+      if (r && r.then) await r;
     } catch {
+      if (!this.dragLook && !this.dragToldOnce) { this.dragToldOnce = true; this.toast('Click the game to capture the mouse. Until then, drag to look.'); }
       this.dragLook = true;
-      this.toast('Drag with the mouse to look around. Esc pauses.');
     }
   }
 
@@ -531,7 +533,7 @@ class Game {
     const P = this.player;
     $('stance').textContent = (P.eyeH < 1.3 ? 'Crouched' : P.running ? 'Running' : 'Standing') + (P.torch ? ' · torch on' : '');
     const t = this.state === 'play' ? this.aimTarget() : null;
-    $('prompt').textContent = this.promptFor(t);
+    $('prompt').textContent = !document.pointerLockElement && this.state === 'play' ? 'Click to look around' : this.promptFor(t);
     $('cross').className = t ? 'on' : '';
     const det = Math.max(0, ...this.residents.map(r => r.state === 'chase' ? 1 : r.detect));
     const d = $('detect');
