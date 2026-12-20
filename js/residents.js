@@ -1,9 +1,11 @@
 // Sleeping tenants and the cat. Tenants hear noise, stir, wake, sit up,
-// switch on the lamp, go and look, and chase you if they see you.
+// switch on the lamp, climb out of bed, go and look, and chase you if they see you.
 import * as THREE from 'three';
+import { buildHuman, POSES, blendPose, applyPose, gaitPose } from './humans.js';
 
 const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...o });
-const SKIN = [0xc68a64, 0x8d5a3b, 0xe0b590, 0x5a3a28];
+const GETUP = 2.0;                 // seconds to climb out of bed
+const KEYS = [0, 0.9, 1.45, GETUP]; // sitBed -> edge -> rise -> stand
 
 function statusSprite() {
   const c = document.createElement('canvas');
@@ -31,31 +33,10 @@ function statusSprite() {
   return sp;
 }
 
-function figure(pj, skin) {
-  const g = new THREE.Group();
-  const cloth = M(pj), sk = M(skin);
-  const leg = new THREE.BoxGeometry(0.14, 0.8, 0.16).translate(0, -0.4, 0);
-  const l1 = new THREE.Mesh(leg, cloth), l2 = new THREE.Mesh(leg, cloth);
-  l1.position.set(-0.1, 0.82, 0); l2.position.set(0.1, 0.82, 0);
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.62, 0.24), cloth);
-  torso.position.y = 1.13;
-  const arm = new THREE.BoxGeometry(0.11, 0.6, 0.12).translate(0, -0.3, 0);
-  const a1 = new THREE.Mesh(arm, cloth), a2 = new THREE.Mesh(arm, cloth);
-  a1.position.set(-0.28, 1.42, 0); a2.position.set(0.28, 1.42, 0);
-  const head = new THREE.Group();
-  head.position.y = 1.6;
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), sk);
-  const eyeM = new THREE.MeshBasicMaterial({ color: 0x111111 });
-  const e1 = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 4), eyeM), e2 = e1.clone();
-  e1.position.set(-0.045, 0.02, 0.12); e2.position.set(0.045, 0.02, 0.12);
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.135, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), M(0x2a2018));
-  hair.rotation.x = -0.3;
-  head.add(skull, e1, e2, hair);
-  g.add(l1, l2, torso, a1, a2, head);
-  for (const m of [l1, l2, torso, a1, a2, skull]) m.castShadow = true;
-  g.userData = { l1, l2, a1, a2, head };
-  return g;
-}
+
+const ease = t => t * t * (3 - 2 * t);
+const lerp = (a, b, t) => a + (b - a) * t;
+const lerpAngle = (a, b, t) => a + ((((b - a) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI) * t;
 
 export class Resident {
   constructor(game, cfg, i) {
@@ -69,38 +50,33 @@ export class Resident {
     const b = cfg.bed;
     this.hz = b.head === 'n' ? -1 : 1;
     this.bx = b.x + b.w / 2; this.bz = b.y + b.h / 2;
-    this.yaw0 = this.hz < 0 ? 0 : Math.PI;   // facing the foot of the bed when sitting
-    const skin = SKIN[i % SKIN.length];
+    this.yaw0 = this.hz < 0 ? 0 : Math.PI;   // in bed, legs point to the foot of the bed
+    this.side = Math.sign(cfg.exit[0] + 0.5 - this.bx) || 1;
+    this.sideYaw = this.side > 0 ? Math.PI / 2 : -Math.PI / 2;
 
-    // in-bed body: a pivot at the hip that tips up to sit
-    this.bed = new THREE.Group();
-    this.bed.position.set(this.bx, 0.5, this.bz + this.hz * 0.35);
-    this.upper = new THREE.Group();
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.6, 0.22).translate(0, 0.3, 0), M(cfg.pj));
-    this.head = new THREE.Group();
-    this.head.position.y = 0.78;
-    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), M(skin));
-    const eyeM = new THREE.MeshBasicMaterial({ color: 0x111111 });
-    const e1 = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 4), eyeM), e2 = e1.clone();
-    e1.position.set(-0.045, 0.02, -this.hz * 0.12); e2.position.set(0.045, 0.02, -this.hz * 0.12);
-    this.head.add(skull, e1, e2);
-    this.upper.add(torso, this.head);
-    this.bed.add(this.upper);
-    const legs = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 1.1), M(0x555555));
-    legs.position.set(0, 0.02, -this.hz * 0.75);
-    this.legs = legs;
-    this.bed.add(legs);
-    scene.add(this.bed);
-    // tint leg bump like the blanket
-    scene.traverse(o => { if (o.userData.blanket && Math.abs(o.getWorldPosition(new THREE.Vector3()).x - this.bx) < 0.3 && Math.abs(o.getWorldPosition(new THREE.Vector3()).z - this.bz) < 1.6) legs.material = o.material; });
-    this.sitAmt = 0;
-    this.setSit(0);
+    this.h = buildHuman(cfg.look);
+    scene.add(this.h.root);
+    this.eyeMark = new THREE.Object3D();
+    this.eyeMark.position.set(0, 0.12, 0.08);
+    this.h.J.head.add(this.eyeMark);
 
-    this.fig = figure(cfg.pj, skin);
-    this.fig.visible = false;
-    scene.add(this.fig);
+    // the bed's blanket: thicken it over the legs, fold it back on getting up
+    scene.updateMatrixWorld(true);
+    const wp = new THREE.Vector3();
+    scene.traverse(o => {
+      if (!o.userData.blanket) return;
+      o.getWorldPosition(wp);
+      if (Math.abs(wp.x - this.bx) < 0.3 && Math.abs(wp.z - this.bz) < 1.6) this.blanket = o;
+    });
+    if (this.blanket) {
+      this.blanketZ = this.blanket.position.z;
+      this.blanketLen = this.blanket.geometry.parameters.depth;
+    }
+    this.fold = 0;
+
     this.pos = new THREE.Vector3(cfg.exit[0] + 0.5, 0, cfg.exit[1] + 0.5);
-    this.heading = 0;
+    this.heading = this.sideYaw;
+    this.phase = 0;
 
     this.status = statusSprite();
     scene.add(this.status);
@@ -115,29 +91,24 @@ export class Resident {
     this.t = 0;
     this.snoreT = Math.random() * 4;
     this.headYaw = 0;
+    this.sitAmt = 0;
     this.path = null;
     this.target = null;
-    this.walkT = 0;
     this.lostT = 0;
     this.repathT = 0;
-    this.light = 0;
     this.stirT = 0;
+    this.breath = Math.random() * 6;
+    this.animate(0);
   }
 
   get awake() { return this.state !== 'sleep'; }
   get standing() { return ['walk', 'search', 'return', 'chase'].includes(this.state); }
 
-  setSit(a) {
-    this.sitAmt = a;
-    this.upper.rotation.x = this.hz * (Math.PI / 2) * (1 - a);
-  }
-
   headWorld(v = new THREE.Vector3()) {
-    if (this.standing) return v.set(this.pos.x, 1.6, this.pos.z);
-    return this.head.getWorldPosition(v);
+    return this.eyeMark.getWorldPosition(v);
   }
 
-  faceYaw() { return (this.standing ? this.heading : this.yaw0) + this.headYaw; }
+  faceYaw() { return this.h.root.rotation.y + this.headYaw; }
 
   // Is the loud part of a snore happening now? It covers your noise.
   get snoring() {
@@ -164,7 +135,8 @@ export class Resident {
   wake(x, z) {
     this.state = 'sit';
     this.t = 0;
-    this.target = [x, z];
+    this.target = null;
+    this.investigate(x, z);
     this.game.audio.stir({ x: this.bx, y: 0.8, z: this.bz });
     this.game.onWake(this);
   }
@@ -177,55 +149,44 @@ export class Resident {
       cx = door.x; cz = door.y + door.inward;
     }
     this.target = [cx + 0.5, cz + 0.5];
-    if (this.state === 'sit' || this.state === 'look') return;
-    this.goTo(this.target, 'walk');
+    if (this.standing) this.goTo(this.target, 'walk');
   }
 
   goTo([x, z], state) {
-    if (!this.standing) this.standUp();
     this.path = this.level.path(Math.floor(this.pos.x), Math.floor(this.pos.z), Math.floor(x), Math.floor(z)) || [];
     this.state = state;
     this.t = 0;
   }
 
-  standUp() {
-    this.pos.set(this.cfg.exit[0] + 0.5, 0, this.cfg.exit[1] + 0.5);
-    this.heading = Math.atan2(this.pos.x - this.bx, this.pos.z - this.bz);
-    this.upper.visible = false;
-    this.fig.visible = true;
-  }
-
-  lieDown() {
-    this.fig.visible = false;
-    this.upper.visible = true;
-    this.setSit(1);
-    this.state = 'liedown';
+  // Leave the bed. `then` runs once standing beside it.
+  getUp(then) {
+    this.state = 'getup';
     this.t = 0;
+    this.then = then;
   }
 
   spotted() {
-    if (this.state === 'chase') return;
+    if (this.state === 'chase' || this.chasePending) return;
     this.detect = 1;
     this.game.audio.shout(this.headWorld());
     this.game.onSpotted(this);
-    this.goTo([this.game.player.pos.x, this.game.player.pos.z], 'chase');
-    this.lostT = 0;
+    const chase = () => { this.chasePending = false; this.goTo([this.game.player.pos.x, this.game.player.pos.z], 'chase'); this.lostT = 0; };
+    if (this.standing) chase();
+    else { this.chasePending = true; this.getUp(chase); }
   }
 
   follow(dt, speed) {
     if (!this.path || !this.path.length) return true;
     const [nx, nz] = this.path[0];
-    // open front doors on the way
     const d = this.level.doorAt(Math.floor(nx), Math.floor(nz));
     if (d && d.target < 1) { d.target = 1; d.locked = false; this.game.audio.door({ x: nx, y: 1, z: nz }); }
     const dx = nx - this.pos.x, dz = nz - this.pos.z, dist = Math.hypot(dx, dz);
-    const want = Math.atan2(dx, dz);
-    let dh = ((want - this.heading + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-    this.heading += dh * Math.min(1, dt * 8);
+    this.heading = lerpAngle(this.heading, Math.atan2(dx, dz), Math.min(1, dt * 8));
     if (dist < 0.12) { this.path.shift(); return !this.path.length; }
     const step = Math.min(dist, speed * dt);
     this.pos.x += dx / dist * step; this.pos.z += dz / dist * step;
-    this.walkT += dt * speed * 3.2;
+    this.phase += step * (speed > 2 ? 3.6 : 5.2);
+    this.moving = true;
     return false;
   }
 
@@ -234,12 +195,13 @@ export class Resident {
     this.t += dt;
     this.snoreT += dt;
     this.stirT -= dt;
+    this.breath += dt;
+    this.moving = false;
     let lampWant = 0;
 
     switch (this.state) {
       case 'sleep':
         this.alert = Math.max(0, this.alert - dt * 3.5);
-        // a torch in the face
         if (P.torch) {
           const hp = this.headWorld(), cam = g.camera.position;
           const to = hp.clone().sub(cam), d = to.length();
@@ -249,20 +211,30 @@ export class Resident {
             if (this.alert >= 100) this.wake(cam.x, cam.z);
           }
         }
-        this.headYaw = this.stirT > 0 ? Math.sin(this.t * 3) * 0.3 : 0;
-        this.legs.scale.y = 1 + Math.sin(this.t * 1.4) * 0.08;
+        this.headYaw = this.stirT > 0 ? Math.sin(this.t * 3) * 0.35 : this.headYaw * 0.95;
         break;
       case 'sit':
-        this.setSit(Math.min(1, this.sitAmt + dt * 1.2));
+        this.sitAmt = Math.min(1, this.sitAmt + dt * 1.1);
         lampWant = this.t > 0.8 ? 1 : 0;
-        if (this.t > 1.3) { this.state = 'look'; this.t = 0; }
+        if (this.t > 1.4) { this.state = 'look'; this.t = 0; }
         break;
       case 'look':
         lampWant = 1;
         this.headYaw = Math.sin(this.t * 1.3) * 0.9;
         if (this.t > 3.2) {
-          if (this.target) this.goTo(this.target, 'walk');
+          if (this.target) { const tg = this.target; this.getUp(() => this.goTo(this.target || tg, 'walk')); }
           else { this.state = 'unsit'; this.t = 0; }
+        }
+        break;
+      case 'getup':
+        lampWant = 1;
+        this.headYaw *= 0.9;
+        this.fold = Math.min(1, this.t / 0.9);
+        if (this.t >= GETUP) {
+          this.pos.set(this.cfg.exit[0] + 0.5, 0, this.cfg.exit[1] + 0.5);
+          this.heading = this.sideYaw;
+          const then = this.then; this.then = null;
+          if (then) then(); else { this.state = 'search'; this.t = 0; }
         }
         break;
       case 'walk':
@@ -272,18 +244,26 @@ export class Resident {
         break;
       case 'search':
         lampWant = 1;
-        this.headYaw = Math.sin(this.t * 1.1) * 1.1;
+        this.headYaw = Math.sin(this.t * 1.1) * 1.0;
         if (this.t > 4.5) { this.target = null; this.goTo([this.cfg.exit[0] + 0.5, this.cfg.exit[1] + 0.5], 'return'); }
         break;
       case 'return':
         lampWant = 1;
         this.headYaw *= 0.9;
-        if (this.follow(dt, 1.0)) this.lieDown();
+        if (this.follow(dt, 1.0)) {
+          this.heading = lerpAngle(this.heading, this.sideYaw + Math.PI, 1);
+          this.state = 'getin'; this.t = 0;
+        }
+        break;
+      case 'getin':
+        lampWant = 1;
+        this.fold = Math.max(0, 1 - (this.t - (GETUP - 0.9)) / 0.9);
+        if (this.t >= GETUP) { this.state = 'liedown'; this.t = 0; this.sitAmt = 1; this.fold = 0; }
         break;
       case 'liedown':
         lampWant = this.t < 1.0 ? 1 : 0;
-        this.setSit(Math.max(0, this.sitAmt - dt * 0.9));
-        this.headYaw = 0;
+        this.sitAmt = Math.max(0, this.sitAmt - dt * 0.8);
+        this.headYaw *= 0.9;
         if (this.sitAmt <= 0) {
           this.state = 'sleep';
           this.alert = 50;       // lighter sleep after being up
@@ -293,8 +273,9 @@ export class Resident {
         break;
       case 'unsit':
         lampWant = 1;
-        this.setSit(Math.max(0, this.sitAmt - dt));
-        if (this.sitAmt <= 0) { this.state = 'liedown'; this.t = 0; }
+        this.headYaw *= 0.9;
+        this.sitAmt = Math.max(0, this.sitAmt - dt);
+        if (this.sitAmt <= 0.5) { this.state = 'liedown'; this.t = 0; }
         break;
       case 'chase': {
         lampWant = 1;
@@ -315,34 +296,24 @@ export class Resident {
     }
 
     // vision
-    if (this.awake && this.state !== 'liedown' && this.state !== 'chase') {
+    if (this.awake && !['liedown', 'chase', 'getin'].includes(this.state)) {
       const v = this.visibility(P);
       if (v > 0) this.detect = Math.min(1, this.detect + v * dt * 0.62);
       else this.detect = Math.max(0, this.detect - dt * 0.25);
       if (this.detect >= 1) this.spotted();
     }
 
-    // visuals
+    this.animate(dt);
+
     this.lampOn += (lampWant - this.lampOn) * Math.min(1, dt * 6);
     if (this.lamp) {
       this.lamp.light.intensity = this.lampOn * 3.2;
       this.lamp.shade.material.emissiveIntensity = this.lampOn * 1.6;
     }
-    if (this.standing) {
-      this.fig.position.copy(this.pos);
-      this.fig.rotation.y = this.heading;
-      const u = this.fig.userData, s = Math.sin(this.walkT) * 0.5;
-      const moving = this.path && this.path.length;
-      u.l1.rotation.x = moving ? s : 0; u.l2.rotation.x = moving ? -s : 0;
-      u.a1.rotation.x = moving ? -s * 0.7 : 0; u.a2.rotation.x = moving ? s * 0.7 : 0;
-      u.head.rotation.y = this.headYaw;
-    } else {
-      this.head.rotation.y = this.sitAmt > 0.5 ? this.headYaw : 0;
-    }
 
     // status icon
     const hp = this.headWorld();
-    this.status.position.set(hp.x, hp.y + 0.45, hp.z);
+    this.status.position.set(hp.x, hp.y + 0.42, hp.z);
     if (this.state === 'chase') this.status.userData.set('!', '#e5484d');
     else if (this.awake) this.status.userData.set(this.detect > 0.05 ? '?!' : '?', this.detect > 0.05 ? '#f28c4e' : '#f2c14e');
     else if (this.alert > 45 || this.stirT > 0) this.status.userData.set('?', '#f2c14e', Math.min(1, this.alert / 100 + 0.3));
@@ -358,6 +329,80 @@ export class Resident {
       else if (p > 1.7 && p < 3.1) { amt = 0.55 * Math.sin((p - 1.7) / 1.4 * Math.PI); pitch = 180 + Math.sin(p * 40) * 30; }
     } else if (this.state === 'sleep') { amt = 0.015 * (0.5 + 0.5 * Math.sin(this.t * 1.4)); pitch = 700; }
     g.audio.setSnore(this.voice, amt, pitch);
+  }
+
+  // ---------- animation ----------
+  bedRoot(sit) {
+    return { x: this.bx, y: 0.58, z: this.bz + this.hz * 0.29, yaw: this.yaw0, tilt: -Math.PI / 2 * (1 - sit) };
+  }
+
+  getupFrame(t) {
+    // root transforms at each key
+    const exitX = this.cfg.exit[0] + 0.5, exitZ = this.cfg.exit[1] + 0.5;
+    const pz = this.bz + this.hz * 0.29;
+    const edgeX = this.bx + this.side * 0.78;
+    const roots = [
+      this.bedRoot(1),
+      { x: edgeX, y: 0.53, z: pz, yaw: this.sideYaw, tilt: 0 },
+      { x: lerp(edgeX, exitX, 0.55), y: 0.74 * this.h.s, z: lerp(pz, exitZ, 0.55), yaw: this.sideYaw, tilt: 0 },
+      { x: exitX, y: this.h.pelvisH, z: exitZ, yaw: this.sideYaw, tilt: 0 },
+    ];
+    const poses = [POSES.sitBed, POSES.edge, POSES.rise, POSES.stand];
+    let k = 0;
+    while (k < 2 && t > KEYS[k + 1]) k++;
+    const u = ease(Math.min(1, Math.max(0, (t - KEYS[k]) / (KEYS[k + 1] - KEYS[k]))));
+    const a = roots[k], b = roots[k + 1];
+    return {
+      root: { x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u), z: lerp(a.z, b.z, u), yaw: lerpAngle(a.yaw, b.yaw, u), tilt: lerp(a.tilt, b.tilt, u) },
+      pose: blendPose(poses[k], poses[k + 1], u),
+    };
+  }
+
+  animate(dt) {
+    const h = this.h, R = h.root;
+    let root, pose;
+    const st = this.state;
+    if (st === 'getup' || st === 'getin') {
+      const f = this.getupFrame(st === 'getup' ? this.t : GETUP - this.t);
+      root = f.root; pose = f.pose;
+    } else if (this.standing) {
+      const run = st === 'chase';
+      if (this.moving) pose = gaitPose(this.phase, run);
+      else pose = blendPose(POSES.stand, POSES.stand, 0);
+      const bob = this.moving ? Math.abs(Math.sin(this.phase)) * (run ? 0.05 : 0.025) : 0;
+      root = { x: this.pos.x, y: h.pelvisH - (run ? 0.05 : 0) + bob, z: this.pos.z, yaw: this.heading, tilt: 0 };
+    } else {
+      // in bed: lying (0) to sitting up (1)
+      const s = ease(this.sitAmt);
+      root = this.bedRoot(s);
+      pose = blendPose(POSES.lie, POSES.sitBed, s);
+      if (st === 'sleep' && this.stirT > 0) pose.j.shL = [-0.4, 0, 0.5];
+    }
+    // head turning and breathing
+    pose.j.head = [(pose.j.head?.[0] || 0), this.headYaw * 0.6, 0];
+    pose.j.neck = [(pose.j.neck?.[0] || 0), this.headYaw * 0.4, 0];
+    applyPose(h, pose);
+    R.position.set(root.x, root.y, root.z);
+    R.rotation.y = root.yaw;
+    R.rotation.x = root.tilt;
+    const br = Math.sin(this.breath * (this.awake ? 2.2 : 1.3));
+    h.J.chest.scale.set(1 + br * 0.015, 1, 1 + br * 0.03);
+
+    // face: eyes shut in sleep, angry brows in a chase, mouth open to snore or shout
+    const asleep = st === 'sleep' || (st === 'liedown' && this.sitAmt < 0.4);
+    for (const l of h.lids) l.visible = asleep;
+    const angry = st === 'chase' ? 0.35 : st === 'search' || st === 'look' ? 0.12 : 0;
+    h.brows[0].rotation.z = angry; h.brows[1].rotation.z = -angry;
+    h.mouth.scale.y = 0.001 * (this.snoring ? 6 : st === 'chase' ? 9 : 1);
+
+    // blanket: thick over the legs, folded toward the foot while out of bed
+    if (this.blanket) {
+      const B = this.blanket, f = ease(this.fold);
+      const len = lerp(0.92, 0.42, f);
+      B.scale.set(1, lerp(4.6, 1.6, f), len);
+      B.position.y = lerp(0.585, 0.52, f);
+      B.position.z = this.blanketZ - this.hz * (this.blanketLen * (1 - len) / 2);
+    }
   }
 
   canSee(P) {

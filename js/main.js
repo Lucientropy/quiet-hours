@@ -87,7 +87,7 @@ class Game {
     });
     for (const d of this.level.doors) { d.open = d.target = 0; d.locked = true; d.pinsState = null; }
     if (this.level.fern) this.level.fern.userData.fern.searched = false;
-    if (this.residents) for (const r of this.residents) { this.scene.remove(r.bed, r.fig, r.status); this.audio.setSnore(r.voice, 0, 200); }
+    if (this.residents) for (const r of this.residents) { this.scene.remove(r.h.root, r.status); this.audio.setSnore(r.voice, 0, 200); }
     this.residents = RESIDENTS.map((c, i) => new Resident(this, c, i));
     if (this.cat) this.scene.remove(this.cat.mesh);
     this.cat = new Cat(this, CAT_START);

@@ -128,10 +128,10 @@ export const LOOT = [
 ];
 
 export const RESIDENTS = [
-  { apt: 1, name: 'Gus', bed: { x: 2, y: 1, w: 2, h: 3, head: 'n' }, exit: [4, 2], sens: 0.6, snores: true, pj: 0x8a8f5a, lamp: [4, 1] },
-  { apt: 2, name: 'Priya', bed: { x: 33, y: 1, w: 2, h: 3, head: 'n' }, exit: [32, 2], sens: 1.35, snores: false, pj: 0x9a6a8a, lamp: [35, 1] },
-  { apt: 3, name: 'Mr. Okafor', bed: { x: 14, y: 21, w: 2, h: 3, head: 's' }, exit: [16, 22], sens: 1.0, snores: true, pj: 0x4a6a9a, lamp: [16, 23] },
-  { apt: 4, name: 'Vera', bed: { x: 20, y: 15, w: 2, h: 3, head: 'n' }, exit: [22, 16], sens: 0.85, snores: true, pj: 0x9a4a4a, lamp: [22, 15] },
+  { apt: 1, name: 'Gus', bed: { x: 2, y: 1, w: 2, h: 3, head: 'n' }, exit: [4, 2], sens: 0.6, snores: true, lamp: [4, 1], look: { sex: 'm', skin: 0xd9a27e, hair: 0x5a4632, under: 0x2f4a6b, beard: true } },
+  { apt: 2, name: 'Priya', bed: { x: 33, y: 1, w: 2, h: 3, head: 'n' }, exit: [32, 2], sens: 1.35, snores: false, lamp: [35, 1], look: { sex: 'f', skin: 0xa8714f, hair: 0x14100c, under: 0x6b4a8a, top: 0xc9b6d9 } },
+  { apt: 3, name: 'Mr. Okafor', bed: { x: 14, y: 21, w: 2, h: 3, head: 's' }, exit: [16, 22], sens: 1.0, snores: true, lamp: [16, 23], look: { sex: 'm', skin: 0x6b4430, hair: 0x120d0a, under: 0x8a2f2f } },
+  { apt: 4, name: 'Vera', bed: { x: 20, y: 15, w: 2, h: 3, head: 'n' }, exit: [22, 16], sens: 0.85, snores: true, lamp: [22, 15], look: { sex: 'f', skin: 0xf0c8a8, hair: 0xc9a24a, under: 0x3a5a4a, top: 0xe8e2d0, eyes: 0x3a6a8a } },
 ];
 
 export const WINDOWS = [[5, 0], [14, 0], [22, 0], [31, 0], [6, 24], [15, 24], [21, 24], [29, 24], [33, 24]];
