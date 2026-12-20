@@ -64,6 +64,20 @@ export class Level {
     return true;
   }
 
+  // Like lineOfSight, but the cell holding the target itself doesn't block
+  // (so you can aim at a closed door from in front of it).
+  clearTo(ax, az, bx, bz) {
+    const tx = Math.floor(bx), tz = Math.floor(bz);
+    const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz);
+    const n = Math.ceil(len / 0.1);
+    for (let i = 1; i < n; i++) {
+      const t = i / n, x = Math.floor(ax + dx * t), z = Math.floor(az + dz * t);
+      if (x === tx && z === tz) continue;
+      if (this.opaque(x, z)) return false;
+    }
+    return true;
+  }
+
   // Sound muffling: each wall crossed cuts it, closed doors less so.
   muffle(ax, az, bx, bz) {
     const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz);

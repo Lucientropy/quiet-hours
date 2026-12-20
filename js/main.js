@@ -194,7 +194,8 @@ class Game {
     // walls between us and the thing block it
     for (const h of hits) {
       const p = h.point;
-      if (!this.level.lineOfSight(this.camera.position.x, this.camera.position.z, p.x - (p.x - this.camera.position.x) * 0.15, p.z - (p.z - this.camera.position.z) * 0.15)) continue;
+      const c = this.camera.position, l = Math.hypot(p.x - c.x, p.z - c.z) || 1;
+      if (!this.level.clearTo(c.x, c.z, p.x - (p.x - c.x) / l * 0.02, p.z - (p.z - c.z) / l * 0.02)) continue;
       const u = h.object.userData;
       if (u.item) return { kind: 'item', item: u.item };
       if (u.door) return { kind: 'door', door: u.door };
