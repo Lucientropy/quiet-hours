@@ -24,7 +24,7 @@ export async function loadModels(names, onProgress) {
   };
   const out = {};
   await Promise.all(names.map(n => new Promise((res, rej) => {
-    loader.load(`models/${n}.glb`, gltf => { out[n] = gltf.scene; got[n] = total[n] || 1; tick(); res(); },
+    loader.load(`models/${n}.json`, gltf => { out[n] = gltf.scene; got[n] = total[n] || 1; tick(); res(); },
       e => { got[n] = e.loaded; if (e.total) total[n] = e.total; tick(); }, rej);
   })));
   return out;
