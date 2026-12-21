@@ -627,7 +627,9 @@ const boot = async data => {
   try {
     window.__models = await loadModels(RESIDENTS.map(r => r.model), f => { btn.textContent = `Loading tenants… ${Math.round(f * 100)}%`; });
   } catch (e) {
+    console.error(e);
     btn.textContent = 'Could not load the tenants. Reload to try again.';
+    $('best').textContent = String(e && e.message || e);
     return;
   }
   btn.disabled = false;

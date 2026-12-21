@@ -15,18 +15,56 @@ const BONE = {
 };
 
 // Fetch every model, reporting combined progress (0..1).
+// Models ship as glTF JSON with the binary buffer embedded as base64 (so any static
+// host serves them). We rebuild a GLB in memory before parsing, so the loader never
+// has to fetch a data: URI, which some page security policies block.
+async function fetchText(url, onBytes) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+  if (!res.body || !res.body.getReader) { const t = await res.text(); onBytes(t.length); return t; }
+  const reader = res.body.getReader(), parts = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value); n += value.length; onBytes(n);
+  }
+  return new TextDecoder().decode(await new Blob(parts).arrayBuffer());
+}
+
+function toGlb(text) {
+  const json = JSON.parse(text);
+  const uri = json.buffers[0].uri;
+  const bin = Uint8Array.from(atob(uri.slice(uri.indexOf(',') + 1)), c => c.charCodeAt(0));
+  delete json.buffers[0].uri;
+  const enc = new TextEncoder().encode(JSON.stringify(json));
+  const jLen = Math.ceil(enc.length / 4) * 4, bLen = Math.ceil(bin.length / 4) * 4;
+  const out = new Uint8Array(12 + 8 + jLen + 8 + bLen), dv = new DataView(out.buffer);
+  dv.setUint32(0, 0x46546c67, true); dv.setUint32(4, 2, true); dv.setUint32(8, out.length, true);
+  dv.setUint32(12, jLen, true); dv.setUint32(16, 0x4e4f534a, true);
+  out.fill(0x20, 20, 20 + jLen); out.set(enc, 20);
+  dv.setUint32(20 + jLen, bLen, true); dv.setUint32(24 + jLen, 0x004e4942, true);
+  out.set(bin, 28 + jLen);
+  return out.buffer;
+}
+
+const SIZES = { gus: 5824156, priya: 5456400, okafor: 4654057, vera: 5463491 };
 export async function loadModels(names, onProgress) {
   const loader = new GLTFLoader();
-  const got = {}, total = {};
-  const tick = () => {
-    const t = names.reduce((s, n) => s + (total[n] || 5e6), 0), g = names.reduce((s, n) => s + (got[n] || 0), 0);
-    onProgress?.(Math.min(1, g / t));
-  };
+  const got = {}, total = names.reduce((s, n) => s + (SIZES[n] || 5e6), 0);
+  const tick = () => onProgress?.(Math.min(0.99, names.reduce((s, n) => s + (got[n] || 0), 0) / total));
   const out = {};
-  await Promise.all(names.map(n => new Promise((res, rej) => {
-    loader.load(`models/${n}.json`, gltf => { out[n] = gltf.scene; got[n] = total[n] || 1; tick(); res(); },
-      e => { got[n] = e.loaded; if (e.total) total[n] = e.total; tick(); }, rej);
-  })));
+  await Promise.all(names.map(async n => {
+    const text = await fetchText(`models/${n}.json`, b => { got[n] = b; tick(); });
+    // Make the loader decode textures through <img> elements: its default path fetches
+    // blob: URLs, which the page's security policy may refuse.
+    const cib = self.createImageBitmap;
+    self.createImageBitmap = undefined;
+    let gltf;
+    try { gltf = await loader.parseAsync(toGlb(text), ''); } finally { self.createImageBitmap = cib; }
+    out[n] = gltf.scene;
+  }));
+  onProgress?.(1);
   return out;
 }
 
