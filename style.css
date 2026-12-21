@@ -41,6 +41,7 @@ ul{margin:0;padding:0;list-style:none}
 .keys li{padding:4px 0;color:var(--dim)}
 button{margin-top:22px;font:700 17px "Space Grotesk",sans-serif;background:var(--acc);color:#1a1405;border:0;border-radius:10px;padding:13px 26px;cursor:pointer;min-height:44px}
 button:hover{filter:brightness(1.08)}
+button:disabled{opacity:.6;cursor:wait;filter:none}
 button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .small{color:var(--dim);font-size:13px;margin:12px 0 0}
 .loot{margin:14px 0 0;max-height:200px;overflow:auto;font-size:14px}

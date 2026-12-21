@@ -42,6 +42,8 @@ Lockpicking: scroll or Q/E sets tension, mouse or A/D moves the pick, and holdin
 - `js/data.js`: floor plan, furniture, loot, tenants, locks
 - `js/level.js`: builds the 3D level; collision, line of sight, sound muffling, A* paths
 - `js/residents.js`: tenants and the cat
+- `js/humans.js`: loads the tenant models and poses their bones (sleeping, getting up, walking, running)
+- `models/`: the tenant models (MakeHuman, CC0; see `models/CREDITS.md`)
 - `js/lockpick.js`: the lockpicking minigame
 - `js/audio.js`: synthesised sound (no audio files)
 - `js/main.js`: game loop, player, interaction, HUD, endings

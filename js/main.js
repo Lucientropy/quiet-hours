@@ -5,6 +5,7 @@ import { Audio } from './audio.js';
 import { Lockpick } from './lockpick.js';
 import { Resident, Cat } from './residents.js';
 import { lootMesh } from './loot.js';
+import { loadModels } from './humans.js';
 
 const $ = id => document.getElementById(id);
 const BAG_MAX = 8;
@@ -15,6 +16,7 @@ const money = v => '$' + Math.round(v).toLocaleString('en-US');
 class Game {
   constructor() {
     this.canvas = $('view');
+    this.models = window.__models;
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, preserveDrawingBuffer: !!window.__QH_TEST });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
     this.renderer.shadowMap.enabled = true;
@@ -620,7 +622,16 @@ class Game {
   }
 }
 
-const boot = data => {
+const boot = async data => {
+  const btn = $('startBtn');
+  try {
+    window.__models = await loadModels(RESIDENTS.map(r => r.model), f => { btn.textContent = `Loading tenants… ${Math.round(f * 100)}%`; });
+  } catch (e) {
+    btn.textContent = 'Could not load the tenants. Reload to try again.';
+    return;
+  }
+  btn.disabled = false;
+  btn.textContent = 'Start the night';
   const g = new Game();
   window.QH = g;
   if (data && data.p) { $('hud').hidden = false; g.restore(data); }

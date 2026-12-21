@@ -54,10 +54,10 @@ export class Resident {
     this.side = Math.sign(cfg.exit[0] + 0.5 - this.bx) || 1;
     this.sideYaw = this.side > 0 ? Math.PI / 2 : -Math.PI / 2;
 
-    this.h = buildHuman(cfg.look);
+    this.h = buildHuman(game.models[cfg.model], cfg.look);
     scene.add(this.h.root);
     this.eyeMark = new THREE.Object3D();
-    this.eyeMark.position.set(0, 0.12, 0.08);
+    this.eyeMark.position.set(0, 0.09, 0.09);
     this.h.J.head.add(this.eyeMark);
 
     // the bed's blanket: thicken it over the legs, fold it back on getting up
@@ -387,13 +387,6 @@ export class Resident {
     R.rotation.x = root.tilt;
     const br = Math.sin(this.breath * (this.awake ? 2.2 : 1.3));
     h.J.chest.scale.set(1 + br * 0.015, 1, 1 + br * 0.03);
-
-    // face: eyes shut in sleep, angry brows in a chase, mouth open to snore or shout
-    const asleep = st === 'sleep' || (st === 'liedown' && this.sitAmt < 0.4);
-    for (const l of h.lids) l.visible = asleep;
-    const angry = st === 'chase' ? 0.35 : st === 'search' || st === 'look' ? 0.12 : 0;
-    h.brows[0].rotation.z = angry; h.brows[1].rotation.z = -angry;
-    h.mouth.scale.y = 0.001 * (this.snoring ? 6 : st === 'chase' ? 9 : 1);
 
     // blanket: thick over the legs, folded toward the foot while out of bed
     if (this.blanket) {

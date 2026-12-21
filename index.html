@@ -9,7 +9,10 @@
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">
-{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js" } }
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+} }
 </script>
 </head>
 <body>
@@ -67,7 +70,7 @@
         <li><kbd>Esc</kbd> pause</li>
       </ul>
     </div>
-    <button id="startBtn">Start the night</button>
+    <button id="startBtn" disabled>Loading tenants…</button>
     <p class="small" id="best"></p>
   </div>
 </div>
