@@ -80,6 +80,15 @@ export function buildHuman(model, opts = {}) {
     if (o.isMesh) {
       o.castShadow = true;
       o.frustumCulled = false;       // skinned bounds don't follow the pose
+      // Clothes and hair ship as alpha-blended, which sorts badly and leaves dark holes
+      // and see-through patches. Render them as cut-outs instead: solid where the texture is.
+      const m = o.material;
+      if (m.transparent && !/eyes|teeth|tongue/.test(o.name)) {
+        m.transparent = false;
+        m.alphaTest = /hair|eyebrows|eyelashes/.test(o.name) ? 0.35 : 0.5;
+        m.depthWrite = true;
+        m.needsUpdate = true;
+      }
     }
   });
   model.updateMatrixWorld(true);
